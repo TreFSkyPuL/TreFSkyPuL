@@ -1,3 +1,3 @@
-- 👋 Привет!, Я @TreFSkyPuL
-- 👀 Я начинающий разработчик
+- 👋 HI!, Я @TreFSkyPuL
+- 👀 I'm Dev
 
