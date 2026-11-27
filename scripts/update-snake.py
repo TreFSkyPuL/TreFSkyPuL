@@ -9,8 +9,7 @@ from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 CALENDAR_URL = "https://github.com/users/TreFSkyPuL/contributions"
-PALETTE = ("#2e2043", "#563478", "#7847a8", "#a267d4", "#c491f5")
-MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+PALETTE = ("#31283d", "#583579", "#7c46a6", "#a361cd", "#d086f6")
 
 
 class Calendar(HTMLParser):
@@ -23,12 +22,11 @@ class Calendar(HTMLParser):
         if tag != "td" or "data-date" not in entry:
             return
         position = re.fullmatch(r"contribution-day-component-(\d)-(\d+)", entry.get("id", ""))
-        date = re.fullmatch(r"\d{4}-(\d\d)-\d\d", entry["data-date"])
-        if position and date:
+        if position:
             y, x = map(int, position.groups())
             level = int(entry["data-level"])
             if 0 <= y < 7 and 0 <= x < 55 and 0 <= level < len(PALETTE):
-                self.days[x, y] = (level, int(date[1]))
+                self.days[x, y] = level
 
 
 def fetch_days():
@@ -45,37 +43,31 @@ def fetch_days():
 
 
 def render(days, consumed=(), snake=()):
-    cell = 13
-    margin = 32
-    top = 33
+    cell = 15
+    margin = 4
     columns = max(x for x, _ in days) + 1
-    image = Image.new("RGB", (columns * cell + margin * 2, 150), "#1a1129")
+    image = Image.new("RGBA", (columns * cell + margin * 2, 7 * cell + margin * 2))
     draw = ImageDraw.Draw(image)
-    draw.rectangle((1, 1, image.width - 2, image.height - 2), outline="#51386b", width=2)
-    last_month = 0
-    last_label = -5
-    for x in range(columns):
-        month = next(days[x, y][1] for y in range(7) if (x, y) in days)
-        if month != last_month and x - last_label >= 3:
-            draw.text((margin + x * cell, 14), MONTHS[month - 1], fill="#c4a7d7")
-            last_month, last_label = month, x
-    for (x, y), (level, _) in days.items():
-        x0, y0 = margin + x * cell, top + y * cell
+    for (x, y), level in days.items():
+        x0, y0 = margin + x * cell, margin + y * cell
         color = PALETTE[0 if (x, y) in consumed else level]
-        draw.rectangle((x0, y0, x0 + 9, y0 + 9), fill=color)
-    for index, (x, y) in enumerate(snake):
-        x0, y0 = margin + x * cell, top + y * cell
-        draw.rectangle((x0, y0, x0 + 9, y0 + 9), fill=("#f1d4a7" if not index else "#c795ef" if index < 3 else "#9065bc"))
-        if index == 0:
-            draw.point((x0 + 6, y0 + 3), fill="#392347")
-            draw.point((x0 + 6, y0 + 6), fill="#392347")
-        elif index == 1:
-            draw.line((x0 + 1, y0 + 1, x0 + 8, y0 + 1), fill="#e3b8f6")
+        draw.rounded_rectangle((x0, y0, x0 + 10, y0 + 10), radius=2, fill=color)
+    for (x, y), (next_x, next_y) in zip(snake, snake[1:]):
+        if abs(next_x - x) + abs(next_y - y) == 1:
+            draw.line(
+                (margin + x * cell + 5, margin + y * cell + 5, margin + next_x * cell + 5, margin + next_y * cell + 5),
+                fill="#b575e2", width=6,
+            )
+    for index in range(len(snake) - 1, -1, -1):
+        x, y = snake[index]
+        x0, y0 = margin + x * cell, margin + y * cell
+        color = "#ebceff" if index == 0 else "#c290ed" if index < 3 else "#ad70db"
+        draw.rounded_rectangle((x0, y0, x0 + 10, y0 + 10), radius=3, fill=color)
     return image
 
 
-def animate(days, destination):
-    occupied = {point for point, (level, _) in days.items() if level}
+def animate(days, assets):
+    occupied = {point for point, level in days.items() if level}
     columns = [x for x, _ in occupied]
     if not columns:
         columns = [x for x, _ in days]
@@ -89,23 +81,34 @@ def animate(days, destination):
     eaten = set()
     frames = []
     durations = []
+    first_step = min(5, len(route) - 1)
     for step, point in enumerate(route):
+        if step < first_step:
+            continue
         if point in occupied:
             eaten.add(point)
-        tail = 4 + min(6, len(eaten))
+        tail = 6 + min(3, len(eaten))
         frames.append(render(days, eaten, route[max(0, step - tail + 1):step + 1][::-1]))
         durations.append(125 if len(route) < 175 else 85)
     durations[0] = 510
     durations[-1] = 650
-    frames[0].save(destination, save_all=True, append_images=frames[1:], duration=durations, loop=0, optimize=True)
+    frames[0].save(
+        assets / "snake.gif", save_all=True, append_images=frames[1:], duration=durations,
+        loop=0, optimize=True, disposal=2,
+    )
+    # Keep both the real contributions and a visible snake in the reduced-motion view.
+    for step in range(len(route) - 1, first_step - 1, -1):
+        still = route[max(0, step - 5):step + 1][::-1]
+        if len({x for x, _ in still}) > 1 and len({y for _, y in still}) > 1:
+            break
+    render(days, snake=still).save(assets / "contributions.png", optimize=True)
 
 
 def main():
     days = fetch_days()
     assets = ROOT / "assets"
     assets.mkdir(exist_ok=True)
-    render(days).save(assets / "contributions.png", optimize=True)
-    animate(days, assets / "snake.gif")
+    animate(days, assets)
     print(f"Rendered {len(days)} public contribution days.")
 
 
