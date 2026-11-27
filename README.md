@@ -5,5 +5,5 @@
 <h1 align="center">TreFSkyPuL</h1>
 
 <p align="center">
-  <img src="assets/snake.gif" width="100%" alt="Змейка на графике вкладов">
+  <img src="assets/snake.svg" width="100%" alt="Змейка на графике вкладов">
 </p>

@@ -19,13 +19,10 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Render the public calendar
+        run: python3 scripts/update-snake.py
+      - name: Publish the snake
         run: |
-          python3 -m venv .venv
-          .venv/bin/pip install --disable-pip-version-check Pillow==13.0.0
-          .venv/bin/python scripts/update-snake.py
-      - name: Publish the images
-        run: |
-          git add assets/contributions.png assets/snake.gif
+          git add assets/snake.svg
           if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
